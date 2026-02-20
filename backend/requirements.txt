@@ -1,0 +1,42 @@
+# Core framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# Telegram
+aiogram==3.17.0
+
+# Database
+sqlalchemy==2.0.36
+alembic==1.14.1
+asyncpg==0.30.0
+redis==5.2.1
+
+# Hyperliquid + Blockchain
+hyperliquid-python-sdk==0.22.0
+websockets==13.1
+eth-account==0.13.5
+web3==7.6.0
+cryptography==44.0.0
+
+# Indicators & data
+pandas>=2.0.0
+# pandas-ta-classic: Python 3.9+ (без загрузки с python.org)
+pandas-ta-classic>=0.3.59
+numpy>=2.0.0
+
+# LLM
+openai>=1.58.0
+
+# Server
+gunicorn==22.0.0
+
+# Utilities
+python-dotenv==1.0.1
+structlog==24.4.0
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.25.0
+httpx==0.28.1

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+.venv/
+venv/
+backend/venv/
+*.key
+*.pem
+
+# IDE
+.vscode/
+.idea/
+
+# Docker volumes
+pgdata/
+redisdata/
+
+# SSL / Certbot
+certbot_conf/
+certbot_www/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node (frontend)
+node_modules/
+dist/
+.cache/

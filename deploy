@@ -1,0 +1,8 @@
+#!/bin/bash
+# Деплой бота на хост: загрузка кода + обновление бэкенда.
+# Запускать из корня проекта: ./deploy
+# Или из любой папки: /полный/путь/к/GT\ STRAT\ BOT/deploy
+
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "${SCRIPT_DIR}/scripts/upload-to-host.sh" root@89.19.212.79 update
