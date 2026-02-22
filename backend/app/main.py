@@ -1,7 +1,7 @@
 """
-FastAPI application entrypoint.
+Trader Moe — entrypoint.
 
-Runs both the REST API and the Telegram bot in the same process.
+Runs the Telegram bot (polling or webhook). REST API removed; only /health and webhook.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from app.config import settings
 from app.db.session import engine
+from app.routers import hl_approve
 from app.models import Base
 from app.bot.bot import (
     create_bot,
@@ -29,14 +30,6 @@ from app.bot.bot import (
     stop_bot_webhook,
 )
 from app.core.engine_worker import engine_loop, stop_engine
-from app.core.subscription_worker import subscription_check_loop, stop_subscription_worker
-from app.core.balance_monitor import balance_check_loop, stop_balance_monitor
-from app.api.market import router as market_router
-from app.api.indicators import router as indicators_router
-from app.api.strategies import router as strategies_router
-from app.api.backtest import router as backtest_router
-from app.api.users import router as users_router
-from app.api.auth import router as auth_router
 
 logger = structlog.get_logger()
 
@@ -91,35 +84,11 @@ async def lifespan(app: FastAPI):
 
     # Deposit monitor disabled — бот работает только с API ключом, пополнение на app.hyperliquid.xyz
 
-    # Start trading engine worker
+    # Start trading engine worker (strategies + risk-on)
     _engine_task = asyncio.create_task(engine_loop(_bot))
     logger.info("Trading engine worker started as background task")
 
-    # Start subscription expiry checker
-    _sub_task = asyncio.create_task(subscription_check_loop(_bot))
-    logger.info("Subscription worker started as background task")
-
-    # HL balance monitor — notify users when their main account balance increases
-    _balance_task = asyncio.create_task(balance_check_loop(_bot))
-    logger.info("Balance monitor started (HL deposit notifications)")
-
     yield
-
-    # Shutdown balance monitor
-    stop_balance_monitor()
-    _balance_task.cancel()
-    try:
-        await _balance_task
-    except asyncio.CancelledError:
-        pass
-
-    # Shutdown subscription worker
-    stop_subscription_worker()
-    _sub_task.cancel()
-    try:
-        await _sub_task
-    except asyncio.CancelledError:
-        pass
 
     # Shutdown trading engine
     stop_engine()
@@ -149,8 +118,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="HL AI Trading Bot",
-    description="AI-powered trading platform on Hyperliquid via Telegram",
+    title="Trader Moe",
+    description="Telegram bot for algorithmic trading on Hyperliquid",
     version="0.1.0",
     lifespan=lifespan,
 )
@@ -159,6 +128,8 @@ app = FastAPI(
 _cors_origins = ["*"] if settings.APP_ENV == "development" else [
     settings.TMA_URL,  # e.g. https://tma.yourdomain.com
 ]
+app.include_router(hl_approve.router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
@@ -166,15 +137,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
-
-
-# Register API routers
-app.include_router(market_router)
-app.include_router(indicators_router)
-app.include_router(strategies_router)
-app.include_router(backtest_router)
-app.include_router(users_router)
-app.include_router(auth_router)
 
 
 @app.get("/health")
@@ -187,9 +149,8 @@ async def health_check():
 async def root():
     """Root endpoint."""
     return {
-        "name": "HL AI Trading Bot",
+        "name": "Trader Moe",
         "version": "0.1.0",
-        "docs": "/docs",
     }
 
 

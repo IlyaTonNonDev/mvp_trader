@@ -14,12 +14,12 @@ router = APIRouter(prefix="/api/indicators", tags=["indicators"])
 @router.get("/{coin}")
 async def get_indicators(
     coin: str,
-    timeframe: str = Query(default="1h", pattern="^(1m|5m|15m|1h|4h|1d)$"),
+    timeframe: str = Query(default="1h", pattern="^(1m|5m|15m|30m|1h|4h|1d)$"),
 ):
     """
     Get all technical indicators for a coin.
 
-    Supported timeframes: 1m, 5m, 15m, 1h, 4h, 1d.
+    Supported timeframes: 1m, 5m, 15m, 30m, 1h, 4h, 1d.
     """
     try:
         result = get_coin_indicators(coin, timeframe)

@@ -45,7 +45,7 @@ class ParsedStrategySchema(BaseModel):
     name: str = Field(..., max_length=255, description="Short strategy name")
     description: str = Field(default="", description="Brief description")
     asset: str = Field(..., description="Trading pair: BTC, ETH, SOL, etc.")
-    timeframe: str = Field(..., description="Candle timeframe: 5m, 15m, 1h, 4h, 1d")
+    timeframe: str = Field(..., description="Candle timeframe: 5m, 15m, 30m, 1h, 4h, 1d")
     leverage: int = Field(default=1, ge=1, le=100)
     position_size_pct: float = Field(default=10.0, ge=1, le=100, description="% of free balance per trade")
 

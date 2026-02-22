@@ -10,8 +10,11 @@ ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS subscription_type VARCHAR(20)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_on_enabled BOOLEAN DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_on_position_size_pct DOUBLE PRECISION;
 
--- wallets (builder_approved — при загрузке user.wallet на /start)
+-- wallets (builder fee и баланс — при загрузке user.wallet на /start)
 ALTER TABLE wallets ADD COLUMN IF NOT EXISTS builder_approved BOOLEAN DEFAULT FALSE;
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS builder_signer_address VARCHAR(42);
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS last_balance_usd DOUBLE PRECISION;
+ALTER TABLE wallets ADD COLUMN IF NOT EXISTS last_balance_checked_at TIMESTAMPTZ;
 
 -- risk_on_log (таблица для лога risk-on сделок)
 CREATE TABLE IF NOT EXISTS risk_on_log (

@@ -143,6 +143,7 @@ def _parse_optimize_request(text: str) -> tuple[str, str, int]:
         r"\b1\s*м[иі]н": "5m", r"\b1m\b": "5m",
         r"\b5\s*м[иі]н": "5m", r"\b5m\b": "5m",
         r"\b15\s*м[иі]н": "15m", r"\b15m\b": "15m",
+        r"\b30\s*м[иі]н": "30m", r"\b30m\b": "30m",
         r"\b1\s*час": "1h", r"\b1h\b": "1h",
         r"\b4\s*час": "4h", r"\b4h\b": "4h",
         r"\bдневн": "1d", r"\b1d\b": "1d", r"\bdaily": "1d",
@@ -243,6 +244,7 @@ async def cmd_optimize(message: Message, state: FSMContext, session: AsyncSessio
             "<b>Примеры:</b>\n"
             "• <code>/optimize ETH</code> — по ETH (90 дней, 1h)\n"
             "• <code>/optimize TON 90 дней 1h</code>\n"
+            "• <code>/optimize ETH 30 дней 30m</code>\n"
             "• <code>/optimize HYPE 30 дней 4h</code>\n\n"
             "Укажите актив (и при желании период/таймфрейм).",
             parse_mode="HTML",
@@ -979,22 +981,16 @@ async def _check_balance_warning(
         balance_info = await asyncio.to_thread(hl.get_balance, addr)
         free = balance_info.get("free_balance", 0.0)
         psp = position_size_pct or 10.0
-        min_balance = 10.0 / (psp / 100)
 
-        if free < 1.0:
+        if free < 10.0:
             return (
-                f"\n\n⚠️ <b>Баланс: ${free:.2f}</b> — недостаточно для торговли.\n"
-                f"Отправьте USDC (Arbitrum) на адрес:\n{addr_mono}"
-            )
-        elif free < min_balance:
-            return (
-                f"\n\n⚠️ <b>Баланс: ${free:.2f}</b> — при {psp}% позиции "
-                f"ордер составит ${free * psp / 100:.2f} (мин. $10).\n"
-                f"Рекомендуется: ${min_balance:.0f}+\n"
+                f"\n\n⚠️ <b>Баланс: ${free:.2f}</b> — для торговли нужно минимум $10.\n"
                 f"Адрес для пополнения:\n{addr_mono}"
             )
         else:
-            return f"\n\n💰 Баланс: ${free:.2f} — ОК"
+            # Размер ордера: max($10, psp% от баланса)
+            order_usd = min(free, max(10.0, free * psp / 100))
+            return f"\n\n💰 Баланс: ${free:.2f} — ОК (ордер от ${order_usd:.0f})"
     except Exception:
         return (
             f"\n\n⚠️ Не удалось проверить баланс.\n"

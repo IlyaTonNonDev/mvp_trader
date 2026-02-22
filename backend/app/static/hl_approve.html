@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Builder Fee — mev.tg / Trader Moe</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 440px; margin: 0 auto; padding: 1.5rem 1.25rem;
+      background: #0f172a; color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .card {
+      background: #1e293b; border-radius: 12px; padding: 1.5rem;
+      border: 1px solid #334155;
+    }
+    .brand { font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.5rem; }
+    .brand a { color: #38bdf8; text-decoration: none; }
+    h1 { font-size: 1.35rem; margin: 0 0 1rem; color: #f8fafc; }
+    p { color: #94a3b8; font-size: 0.95rem; line-height: 1.5; margin: 0.5rem 0; }
+    .status { margin: 1rem 0; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.9rem; }
+    .status.error { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .status.ok { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .status.pending { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .btns { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.25rem; }
+    button {
+      padding: 0.75rem 1.25rem; border-radius: 10px; font-size: 1rem; font-weight: 500;
+      cursor: pointer; border: none; transition: opacity 0.2s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: #3b82f6; color: white; }
+    button.primary:hover:not(:disabled) { background: #2563eb; }
+    button.secondary { background: #334155; color: #e2e8f0; }
+    button.secondary:hover:not(:disabled) { background: #475569; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p class="brand">Trader Moe · <a href="https://mev.tg" rel="noopener">mev.tg</a></p>
+    <h1>Разрешение на Builder Fee</h1>
+    <p>Подключите тот же кошелёк, которым вы заходите на Hyperliquid, и подпишите запрос один раз.</p>
+    <p><strong style="color:#cbd5e1">Сеть:</strong> Arbitrum Sepolia (421614). Страница попросит переключить сеть при необходимости.</p>
+    <div id="status"></div>
+    <div class="btns">
+      <button id="btnConnect" class="primary">Подключить кошелёк</button>
+      <button id="btnSign" class="secondary" disabled>Подписать разрешение</button>
+      <button id="btnRetry" class="secondary" style="display:none">Проверить кошелёк снова</button>
+    </div>
+  </div>
+  <script>window.__HL_APPROVE_CONFIG__ = __CONFIG_JSON__;</script>
+  <script>
+    (function() {
+      const CONFIG = window.__HL_APPROVE_CONFIG__ || {};
+      const builder = CONFIG.builder || '';
+      const chainId = CONFIG.chainId ?? 421614;
+      const hyperliquidChain = CONFIG.hyperliquidChain || 'Mainnet';
+      const submitUrl = CONFIG.submitUrl || '/hl-approve/submit';
+
+      const $status = document.getElementById('status');
+      const $btnConnect = document.getElementById('btnConnect');
+      const $btnSign = document.getElementById('btnSign');
+      const $btnRetry = document.getElementById('btnRetry');
+
+      let provider = null;
+      let signer = null;
+      let address = null;
+
+      function getEthereum() {
+        return window.ethereum || (window.rabby && window.rabby.ethereum) || null;
+      }
+
+      function showStatus(msg, isError, isPending) {
+        $status.className = 'status' + (isError ? ' error' : isPending ? ' pending' : ' ok');
+        $status.textContent = msg;
+      }
+
+      function getQueryParams() {
+        const q = new URLSearchParams(window.location.search);
+        return { p: q.get('p'), s: q.get('s') };
+      }
+
+      function tryConnect() {
+        const eth = getEthereum();
+        if (eth) {
+          $btnRetry.style.display = 'none';
+          showStatus('Кошелёк найден. Нажмите «Подключить кошелёк».', false);
+          return true;
+        }
+        showStatus('Кошелёк не обнаружен. Откройте ссылку в браузере с MetaMask/Rabby или нажмите «Проверить кошелёк снова» после установки.', true);
+        $btnRetry.style.display = 'block';
+        return false;
+      }
+
+      $btnRetry.addEventListener('click', function() {
+        showStatus('Проверяем…', false, true);
+        setTimeout(function() {
+          if (getEthereum()) {
+            showStatus('Кошелёк найден. Нажмите «Подключить кошелёк».', false);
+            $btnRetry.style.display = 'none';
+          } else {
+            showStatus('Кошелёк не обнаружен. Установите MetaMask или Rabby и обновите страницу.', true);
+          }
+        }, 300);
+      });
+
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          if (!getEthereum() && !$status.textContent) tryConnect();
+        }, 800);
+      });
+
+      window.addEventListener('ethereum#initialized', function() {
+        if (getEthereum() && $status.classList.contains('status') && $status.classList.contains('error')) {
+          showStatus('Кошелёк найден. Нажмите «Подключить кошелёк».', false);
+          $btnRetry.style.display = 'none';
+        }
+      });
+
+      $btnConnect.addEventListener('click', async function() {
+        try {
+          const eth = getEthereum();
+          if (!eth) {
+            tryConnect();
+            return;
+          }
+          provider = new ethers.BrowserProvider(eth);
+          const accounts = await provider.send('eth_requestAccounts', []);
+          if (!accounts.length) {
+            showStatus('Кошелёк не выбран.', true);
+            return;
+          }
+          signer = await provider.getSigner();
+          address = await signer.getAddress();
+          showStatus('Кошелёк: ' + address.slice(0, 6) + '…' + address.slice(-4));
+          $btnSign.disabled = false;
+          try {
+            await provider.send('wallet_switchEthereumChain', [{ chainId: '0x' + chainId.toString(16) }]);
+          } catch (e) {
+            if (e.code === 4902) {
+              showStatus('Добавьте сеть Arbitrum Sepolia (Chain ID 421614) в кошельке и перезагрузите страницу.', true);
+            }
+          }
+        } catch (e) {
+          showStatus('Ошибка: ' + (e.message || String(e)), true);
+        }
+      });
+
+      $btnSign.addEventListener('click', async function() {
+        if (!signer || !builder) {
+          showStatus('Сначала подключите кошелёк.', true);
+          return;
+        }
+        const params = getQueryParams();
+        if (!params.p || !params.s) {
+          showStatus('Неверная ссылка. Запустите процесс из бота снова.', true);
+          return;
+        }
+        $btnSign.disabled = true;
+        showStatus('Подписание…');
+        try {
+          const nonce = Math.floor(Date.now());
+          const domain = {
+            name: 'HyperliquidSignTransaction',
+            version: '1',
+            chainId: chainId,
+            verifyingContract: '0x0000000000000000000000000000000000000000'
+          };
+          const types = {
+            'HyperliquidTransaction:ApproveBuilderFee': [
+              { name: 'hyperliquidChain', type: 'string' },
+              { name: 'maxFeeRate', type: 'string' },
+              { name: 'builder', type: 'address' },
+              { name: 'nonce', type: 'uint64' }
+            ]
+          };
+          const message = {
+            hyperliquidChain,
+            maxFeeRate: '0.01%',
+            builder: builder.toLowerCase(),
+            nonce
+          };
+          const sig = await signer.signTypedData(domain, types, message);
+          const r = '0x' + sig.slice(2, 66);
+          const sVal = '0x' + sig.slice(66, 130);
+          const v = parseInt(sig.slice(130, 132), 16);
+          const res = await fetch(submitUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              p: params.p,
+              s: params.s,
+              address: address.toLowerCase(),
+              signature: { r, s: sVal, v },
+              nonce
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.status === 'ok') {
+            showStatus('Готово. Разрешение выдано. Можно закрыть страницу и вернуться в бота.');
+            $btnSign.disabled = true;
+          } else {
+            var errMsg = data.detail || data.message || data._error || ('Ошибка отправки подписи. Код: ' + res.status);
+            showStatus(errMsg, true);
+            $btnSign.disabled = false;
+          }
+        } catch (e) {
+          showStatus('Ошибка: ' + (e.message || String(e)), true);
+          $btnSign.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

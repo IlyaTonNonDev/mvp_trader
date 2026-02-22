@@ -25,6 +25,11 @@ from app.config import settings
 from app.models.user import User
 from app.core import hyperliquid as hl
 from app.core.indicators import get_coin_indicators
+from app.core.volatility import (
+    get_top_volatile_assets,
+    format_volatility_message,
+    DEFAULT_TIMEFRAMES,
+)
 from app.core.wallet_manager import decrypt_private_key, format_address_short
 from app.bot.keyboards import wallet_keyboard, back_to_menu_keyboard
 
@@ -46,8 +51,62 @@ async def _get_user_with_wallet(session: AsyncSession, telegram_id: int) -> User
     return result.scalar_one_or_none()
 
 
-async def _wallet_keyboard_for_user(session: AsyncSession, user_id: int, wallet_type: str | None = None):
-    return wallet_keyboard(show_claim_testnet=settings.USE_TESTNET, show_change_main_address=(wallet_type == "api_key"))
+async def _wallet_keyboard_for_user(
+    session: AsyncSession,
+    user_id: int,
+    wallet_type: str | None = None,
+    show_sign_builder_wc: bool = False,
+):
+    return wallet_keyboard(
+        show_claim_testnet=settings.USE_TESTNET,
+        show_change_main_address=(wallet_type == "api_key"),
+        show_sign_builder_wc=show_sign_builder_wc,
+    )
+
+
+def _show_wc_builder(user) -> bool:
+    return bool(
+        user.wallet
+        and user.wallet.wallet_type == "api_key"
+        and not user.wallet.builder_approved
+        and settings.HL_BUILDER_ADDRESS
+        and (settings.APP_PUBLIC_URL or settings.WALLETCONNECT_PROJECT_ID)
+    )
+
+
+# ── /volatility command ───────────────────────────────────────────
+
+
+@router.message(Command("volatility"), F.text)
+@router.message(Command("vol"), F.text)
+async def cmd_volatility(message: Message):
+    """Handle /volatility [timeframe] — top volatile assets by ATR% (15m, 1h, 4h)."""
+    parts = message.text.split()
+    timeframes = DEFAULT_TIMEFRAMES
+    if len(parts) >= 2:
+        tf = parts[1].strip().lower()
+        if tf in ("15m", "30m", "1h", "4h", "1d", "5m"):
+            timeframes = [tf]
+        else:
+            await message.answer(
+                "📊 <b>/volatility</b> — рейтинг по волатильности (ATR% за 7 дней).\n\n"
+                "Без аргументов: 15m, 1h, 4h.\n"
+                "Или укажи таймфрейм: <code>/volatility 1h</code>",
+                parse_mode="HTML",
+            )
+            return
+
+    await message.answer("⏳ Считаю волатильность по таймфреймам…")
+    try:
+        data = await asyncio.to_thread(
+            get_top_volatile_assets,
+            timeframes=timeframes,
+        )
+        text = format_volatility_message(data)
+        await message.answer(text, parse_mode="HTML")
+    except Exception as e:
+        logger.exception("Volatility command failed", error=str(e))
+        await message.answer(f"❌ Ошибка: {str(e)[:200]}")
 
 
 # ── /indicators command ───────────────────────────────────────────
@@ -61,7 +120,7 @@ async def cmd_indicators(message: Message):
         await message.answer(
             "📊 Использование: <code>/indicators BTC</code>\n"
             "Или: <code>/indicators ETH 4h</code>\n\n"
-            "Таймфреймы: 1m, 5m, 15m, 1h, 4h, 1d",
+            "Таймфреймы: 1m, 5m, 15m, 30m, 1h, 4h, 1d",
             parse_mode="HTML",
         )
         return
@@ -206,7 +265,7 @@ async def cb_balance(callback: CallbackQuery, session: AsyncSession):
     )
     await callback.message.edit_text(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
     )
 
 
@@ -221,7 +280,7 @@ async def _show_balance(message: Message, session: AsyncSession, user: User):
     )
     await message.answer(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
     )
 
 
@@ -271,7 +330,7 @@ async def cmd_positions(message: Message, session: AsyncSession):
     text = _format_positions(positions)
     await message.answer(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
     )
 
 
@@ -293,7 +352,7 @@ async def cb_positions(callback: CallbackQuery, session: AsyncSession):
 
     await callback.message.edit_text(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
     )
 
 
@@ -352,7 +411,7 @@ async def cb_deposit(callback: CallbackQuery, session: AsyncSession):
 
     await callback.message.edit_text(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
         disable_web_page_preview=True,
     )
     await callback.answer()
@@ -377,7 +436,7 @@ async def cb_claim_testnet_usdc(callback: CallbackQuery, session: AsyncSession):
     )
     await callback.message.edit_text(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
         disable_web_page_preview=True,
     )
     await callback.answer()
@@ -404,7 +463,7 @@ async def cb_withdraw(callback: CallbackQuery, state: FSMContext, session: Async
         )
         await callback.message.edit_text(
             text, parse_mode="HTML",
-            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
             disable_web_page_preview=True,
         )
         await callback.answer()
@@ -493,14 +552,14 @@ async def process_withdraw_address(message: Message, state: FSMContext, session:
         )
         await message.answer(
             text, parse_mode="HTML",
-            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
         )
     except Exception as e:
         logger.error("Withdrawal failed in bot", error=str(e))
         await message.answer(
             f"❌ <b>Ошибка вывода:</b> {str(e)[:200]}",
             parse_mode="HTML",
-            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+            reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=_show_wc_builder(user)),
         )
 
     await state.clear()

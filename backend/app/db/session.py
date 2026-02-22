@@ -8,14 +8,19 @@ from sqlalchemy.ext.asyncio import (
 
 from app.config import settings
 
-# Create async engine
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=(settings.APP_ENV == "development"),
-    pool_size=20,
-    max_overflow=10,
-    pool_pre_ping=True,
-)
+# Create async engine (SQLite for local dev, Postgres for prod)
+_is_sqlite = "sqlite" in settings.DATABASE_URL
+_engine_kw = {
+    "echo": settings.APP_ENV == "development",
+}
+if _is_sqlite:
+    _engine_kw["connect_args"] = {"check_same_thread": False}
+else:
+    _engine_kw["pool_size"] = 20
+    _engine_kw["max_overflow"] = 10
+    _engine_kw["pool_pre_ping"] = True
+
+engine = create_async_engine(settings.DATABASE_URL, **_engine_kw)
 
 # Session factory
 async_session_factory = async_sessionmaker(

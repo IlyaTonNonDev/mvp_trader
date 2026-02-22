@@ -38,6 +38,7 @@ logger = structlog.get_logger()
 TIMEFRAME_SECONDS = {
     "5m": 300,
     "15m": 900,
+    "30m": 1800,
     "1h": 3600,
     "4h": 14400,
     "1d": 86400,
@@ -185,6 +186,15 @@ async def process_strategy(
 
         if should_exit:
             try:
+                logger.info(
+                    "Closing position",
+                    strategy_id=strategy.id,
+                    strategy_name=strategy.name,
+                    coin=coin,
+                    side=current_side,
+                    entry_price=coin_position["entry_price"],
+                    current_px=float(df["close"].iloc[-1]),
+                )
                 close_result = hl.close_position(
                     private_key, coin, account_address,
                 )
@@ -206,7 +216,12 @@ async def process_strategy(
                     result["error"] = close_error or "Close not filled"
                     logger.warning(
                         "Close order rejected",
-                        strategy_id=strategy.id, coin=coin,
+                        strategy_id=strategy.id,
+                        coin=coin,
+                        side=current_side,
+                        entry_price=entry_px,
+                        current_price=current_px,
+                        size_asset=size,
                         error=close_error,
                     )
                     trade = Trade(

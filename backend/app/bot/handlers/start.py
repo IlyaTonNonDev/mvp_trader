@@ -29,16 +29,41 @@ from app.bot.keyboards import (
 
 logger = structlog.get_logger()
 router = Router()
-async def _wallet_keyboard_for_user(session: AsyncSession, user_id: int, wallet_type: str | None = None):
-    return wallet_keyboard(show_claim_testnet=settings.USE_TESTNET, show_change_main_address=(wallet_type == "api_key"))
+async def _wallet_keyboard_for_user(
+    session: AsyncSession,
+    user_id: int,
+    wallet_type: str | None = None,
+    show_sign_builder_wc: bool = False,
+):
+    return wallet_keyboard(
+        show_claim_testnet=settings.USE_TESTNET,
+        show_change_main_address=(wallet_type == "api_key"),
+        show_sign_builder_wc=show_sign_builder_wc,
+    )
 
 ADMIN_TELEGRAM_ID = 367102417
 
 # Подсказка по пополнению (сеть и токен) для mainnet/testnet
 def _deposit_network_hint() -> str:
     if settings.USE_TESTNET:
-        return "🌐 <b>Сеть:</b> Arbitrum One (Testnet)\n💵 <b>Токен:</b> USDC (testnet)"
-    return "🌐 <b>Сеть:</b> Arbitrum One\n💵 <b>Токен:</b> USDC (native)"
+        return "🌐 <b>Сеть:</b> Arbitrum One (Testnet)\n💵 <b>Токен:</b> USDC (testnet), минимум 5 USDC"
+    return "🌐 <b>Сеть:</b> Arbitrum One\n💵 <b>Токен:</b> USDC (native), минимум 5 USDC"
+
+
+def _show_wc_builder(user) -> bool:
+    """Show 'Подписать в кошельке' when web link or WC is configured and builder not approved."""
+    return bool(
+        user.wallet
+        and user.wallet.wallet_type == "api_key"
+        and not user.wallet.builder_approved
+        and settings.HL_BUILDER_ADDRESS
+        and (settings.APP_PUBLIC_URL or settings.WALLETCONNECT_PROJECT_ID)
+    )
+
+
+def _withdrawal_hint() -> str:
+    app_url = "https://app.hyperliquid-testnet.xyz" if settings.USE_TESTNET else "https://app.hyperliquid.xyz"
+    return f"\nДля вывода используйте интерфейс <a href=\"{app_url}\">Hyperliquid</a>."
 
 
 async def get_or_create_user(session: AsyncSession, message: Message) -> tuple[User, Wallet | None, bool]:
@@ -101,13 +126,14 @@ async def cmd_start(message: Message, session: AsyncSession, command: CommandObj
 
     if not has_wallet or not wallet:
         text = (
-            "👋 <b>Добро пожаловать в HL AI Trading Bot!</b>\n\n"
+            "👋 <b>Добро пожаловать в Trader Moe Bot!</b>\n\n"
+            "Я умею находить самые эффективные стратегии для алгоритмической торговли\n\n"
             "Чтобы начать:\n"
             "1️⃣ Пополните баланс на <a href='https://app.hyperliquid.xyz'>app.hyperliquid.xyz</a>\n"
-            "   (Portfolio → Deposit → USDC from Arbitrum)\n"
+            "   <i>(Portfolio → Deposit → USDC from Arbitrum)</i>\n"
             "2️⃣ Создайте API ключ с правом <b>только Trading</b>\n"
-            "   (Portfolio → API → Create API Wallet)\n"
-            "3️⃣ Подключите API Secret сюда — бот сможет только торговать, выводить средства не сможет."
+            "   <i>(Portfolio → API → Create API Wallet)</i>\n"
+            "3️⃣ Подключите API KEY — это нужно для алгоритмической торговли Мо"
         )
         reply_markup = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🔑 Подключить API ключ", callback_data="connect_api_key")],
@@ -118,14 +144,15 @@ async def cmd_start(message: Message, session: AsyncSession, command: CommandObj
     text = (
         f"👋 <b>С возвращением, {message.from_user.first_name}!</b>\n\n"
         f"📬 <b>Пополняйте этот адрес:</b> <code>{wallet.address}</code>\n"
-        f"{_deposit_network_hint()}\n\n"
-        "🔐 <b>Тип:</b> API ключ (non-custodial)\n\n"
+        f"{_deposit_network_hint()}"
+        f"{_withdrawal_hint()}\n\n"
         "Выберите раздел ниже или /help."
     )
     await message.answer(
         text,
         parse_mode="HTML",
         reply_markup=_start_menu_keyboard(),
+        disable_web_page_preview=True,
     )
 
 
@@ -196,14 +223,14 @@ async def cb_back_to_start(callback: CallbackQuery, session: AsyncSession):
         ])
     else:
         wallet = user.wallet
-        wallet_type_label = "Генерируемый кошелёк" if wallet.wallet_type == "generated" else "API ключ"
         addr_line = f"📬 <b>Пополняйте этот адрес:</b> <code>{wallet.address}</code>\n" if wallet.wallet_type == "api_key" else f"📬 <b>Адрес:</b> <code>{wallet.address}</code>\n"
-        deposit_hint = f"{_deposit_network_hint()}\n\n" if wallet.wallet_type == "api_key" else ""
+        deposit_hint = f"{_deposit_network_hint()}" if wallet.wallet_type == "api_key" else ""
+        withdrawal_line = _withdrawal_hint() if wallet.wallet_type == "api_key" else ""
         text = (
             f"👋 <b>С возвращением, {callback.from_user.first_name}!</b>\n\n"
             f"{addr_line}"
             f"{deposit_hint}"
-            f"🔐 <b>Тип:</b> {wallet_type_label}\n\n"
+            f"{withdrawal_line}\n\n"
             "Выберите раздел ниже или /help."
         )
         reply_markup = _start_menu_keyboard()
@@ -284,17 +311,36 @@ async def cmd_wallet(message: Message, session: AsyncSession):
     wallet_type_label = "Генерируемый кошелёк" if wallet.wallet_type == "generated" else "API ключ"
     addr_line = f"📬 <b>Пополняйте этот адрес:</b> <code>{wallet.address}</code>\n" if wallet.wallet_type == "api_key" else f"📬 <b>Адрес:</b> <code>{wallet.address}</code>\n"
     deposit_hint = f"{_deposit_network_hint()}\n\n" if wallet.wallet_type == "api_key" else ""
+    show_wc = _show_wc_builder(user)
+    need_builder = (
+        wallet.wallet_type == "api_key"
+        and not wallet.builder_approved
+        and settings.HL_BUILDER_ADDRESS
+    )
+    if show_wc:
+        builder_hint = (
+            "\n\n⚠️ <b>Разрешение на builder fee</b>\n"
+            "Чтобы бот мог выставлять ордера, один раз нужно выдать разрешение. "
+            "Нажмите кнопку ниже и подпишите запрос в MetaMask или Rabby тем же кошельком, которым заходите на Hyperliquid."
+        )
+    elif need_builder:
+        builder_hint = (
+            "\n\n⚠️ <b>Разрешение на builder fee</b>\n"
+            "Чтобы бот мог выставлять ордера, нужно выдать разрешение. Подпись через бота пока недоступна."
+        )
+    else:
+        builder_hint = ""
     text = (
         "💼 <b>Кошелёк</b>\n\n"
         f"{addr_line}"
         f"{deposit_hint}"
         f"🔐 <b>Тип:</b> {wallet_type_label}\n"
         f"📊 <b>Бесплатных промптов:</b> {user.free_prompts_remaining}\n\n"
-        "Кнопки ниже."
+        f"Кнопки ниже.{builder_hint}"
     )
     await message.answer(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=show_wc),
     )
 
 
@@ -455,16 +501,35 @@ async def cb_main_menu(callback: CallbackQuery, session: AsyncSession):
     wallet_type_label = "Генерируемый кошелёк" if wallet.wallet_type == "generated" else "API ключ"
     addr_line = f"📬 <b>Пополняйте этот адрес:</b> <code>{wallet.address}</code>\n" if wallet.wallet_type == "api_key" else f"📬 <b>Адрес:</b> <code>{wallet.address}</code>\n"
     deposit_hint = f"{_deposit_network_hint()}\n\n" if wallet.wallet_type == "api_key" else ""
+    show_wc = _show_wc_builder(user)
+    need_builder = (
+        wallet.wallet_type == "api_key"
+        and not wallet.builder_approved
+        and settings.HL_BUILDER_ADDRESS
+    )
+    if show_wc:
+        builder_hint = (
+            "\n\n⚠️ <b>Разрешение на builder fee</b>\n"
+            "Чтобы бот мог выставлять ордера, один раз нужно выдать разрешение. "
+            "Нажмите кнопку ниже и подпишите запрос в MetaMask или Rabby тем же кошельком, которым заходите на Hyperliquid."
+        )
+    elif need_builder:
+        builder_hint = (
+            "\n\n⚠️ <b>Разрешение на builder fee</b>\n"
+            "Чтобы бот мог выставлять ордера, нужно выдать разрешение. Подпись через бота пока недоступна."
+        )
+    else:
+        builder_hint = ""
     text = (
         "💼 <b>Кошелёк</b>\n\n"
         f"{addr_line}"
         f"{deposit_hint}"
         f"🔐 <b>Тип:</b> {wallet_type_label}\n\n"
-        "Кнопки ниже."
+        f"Кнопки ниже.{builder_hint}"
     )
     await callback.message.edit_text(
         text, parse_mode="HTML",
-        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None),
+        reply_markup=await _wallet_keyboard_for_user(session, user.id, user.wallet.wallet_type if user.wallet else None, show_sign_builder_wc=show_wc),
     )
     await callback.answer()
 

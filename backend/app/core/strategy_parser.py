@@ -95,7 +95,7 @@ CRITICAL RULES:
 UNSUPPORTED CONCEPTS — if the user asks for these, return clarifying questions WITH SPECIFIC SUGGESTIONS:
 - "Price dropped X%" or "price change %" → NOT supported. Ask: "Падение цены на X% нельзя отслеживать напрямую. Выберите индикатор:\n• RSI < 30 — перепроданность\n• Цена ниже нижней полосы Боллинджера — сильное отклонение от средней\n• Цена ниже SMA 200 — цена ниже долгосрочной средней\n• Цена ниже EMA 21 — цена ниже краткосрочной средней"
 - "Buy the dip" without specific indicators → ask with same suggestions as above.
-- Multi-timeframe strategies → NOT supported. Ask: "Мульти-таймфрейм не поддерживается. Выберите один: 5m, 15m, 1h, 4h, 1d"
+- Multi-timeframe strategies → NOT supported. Ask: "Мульти-таймфрейм не поддерживается. Выберите один: 5m, 15m, 30m, 1h, 4h, 1d"
 
 IMPORTANT: When asking clarifying questions, ALWAYS suggest specific alternatives with examples. Never ask vague questions like "What indicator?".
 

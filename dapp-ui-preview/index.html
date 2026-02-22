@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trader Moe — UI Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Outfit', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+          colors: {
+            surface: { 900: '#0d0f14', 800: '#151922', 700: '#1c2029', 600: '#252b38' },
+            accent: { 500: '#6366f1', 400: '#818cf8', 600: '#4f46e5' },
+            success: '#22c55e',
+            warning: '#eab308',
+            danger: '#ef4444',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: #0d0f14;
+      color: #e2e8f0;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.15), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 50%, rgba(99, 102, 241, 0.06), transparent),
+        radial-gradient(ellipse 60% 40% at 0% 80%, rgba(34, 197, 94, 0.05), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .screen {
+      display: none;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      min-height: 80vh;
+      position: relative;
+      z-index: 1;
+      animation: screenIn 0.35s ease-out;
+    }
+    .screen.active { display: block; }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .nav-link {
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      transition: background 0.2s, color 0.2s, transform 0.15s;
+    }
+    .nav-link:hover {
+      background: #1c2029;
+      color: #e2e8f0;
+      transform: translateY(-1px);
+    }
+    .card {
+      background: linear-gradient(145deg, #161b24 0%, #151922 100%);
+      border: 1px solid rgba(37, 43, 56, 0.8);
+      border-radius: 12px;
+      padding: 1.25rem;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+    .card:hover {
+      border-color: rgba(99, 102, 241, 0.25);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: white;
+      padding: 0.75rem 1.25rem;
+      border-radius: 10px;
+      font-weight: 600;
+      transition: transform 0.15s, box-shadow 0.2s, filter 0.2s;
+      box-shadow: 0 2px 12px rgba(99, 102, 241, 0.35);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+      filter: brightness(1.08);
+    }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-ghost {
+      background: transparent;
+      color: #94a3b8;
+      border: 1px solid #252b38;
+      padding: 0.75rem 1.25rem;
+      border-radius: 10px;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+    .btn-ghost:hover {
+      border-color: #3b4152;
+      color: #e2e8f0;
+      background: rgba(28, 32, 41, 0.5);
+    }
+    .input-field {
+      background: #1c2029;
+      border: 1px solid #252b38;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      width: 100%;
+      color: #e2e8f0;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.5);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+    .input-field::placeholder { color: #64748b; }
+    .select-field {
+      display: block;
+      width: 100%;
+      padding: 0.65rem 2.5rem 0.65rem 1rem;
+      font-size: 0.9375rem;
+      font-family: 'Outfit', sans-serif;
+      color: #e2e8f0;
+      background: #1c2029;
+      border: 1px solid #252b38;
+      border-radius: 10px;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.75rem center;
+      background-size: 1.25rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .select-field:hover { border-color: #3b4152; }
+    .select-field:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.5);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+    code, .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.85em; }
+    .badge-active {
+      background: rgba(34, 197, 94, 0.2);
+      color: #22c55e;
+      animation: pulse-badge 2.5s ease-in-out infinite;
+    }
+    @keyframes pulse-badge {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.2); }
+      50% { opacity: 0.95; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.05); }
+    }
+    .balance-value {
+      background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .wallet-option {
+      transition: transform 0.15s, border-color 0.2s, background 0.2s;
+    }
+    .wallet-option:hover {
+      transform: translateX(4px);
+      border-color: rgba(99, 102, 241, 0.3);
+      background: rgba(99, 102, 241, 0.06);
+    }
+    .nav-bar {
+      backdrop-filter: blur(12px);
+      transition: box-shadow 0.2s;
+    }
+    .nav-bar:hover { box-shadow: 0 1px 0 rgba(99, 102, 241, 0.08); }
+  </style>
+</head>
+<body>
+  <!-- Top nav: switch screens (design preview only) -->
+  <nav class="nav-bar border-b border-surface-600 bg-surface-800/80 sticky top-0 z-10 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap gap-1">
+      <span class="text-surface-600 text-sm mr-2 self-center">Экраны:</span>
+      <a href="#" class="nav-link" data-screen="welcome">Вход</a>
+      <a href="#" class="nav-link" data-screen="connect">Подключить кошелёк</a>
+      <a href="#" class="nav-link" data-screen="apikey">API ключ</a>
+      <a href="#" class="nav-link" data-screen="builder">Builder fee</a>
+      <a href="#" class="nav-link" data-screen="dashboard">Дашборд</a>
+      <a href="#" class="nav-link" data-screen="optimize">Optimize</a>
+      <a href="#" class="nav-link" data-screen="strategies">Стратегии</a>
+      <a href="#" class="nav-link" data-screen="strategy-detail">Стратегия (деталь)</a>
+    </div>
+  </nav>
+
+  <!-- Screen 1: Welcome / Landing -->
+  <section id="screen-welcome" class="screen active">
+    <div class="pt-12 text-center">
+      <h1 class="text-2xl font-bold text-white mb-2">Trader Moe</h1>
+      <p class="text-surface-400 text-sm mb-8">Алгоритмическая торговля на Hyperliquid</p>
+      <div class="card text-left mb-6">
+        <p class="text-sm text-surface-300 mb-4">Подключите кошелёк, чтобы начать. Вы сможете привязать API ключ и запускать стратегии.</p>
+        <button class="btn-primary w-full py-3 rounded-xl cursor-pointer">Подключить кошелёк</button>
+      </div>
+      <p class="text-xs text-surface-500">MetaMask, Rabby, WalletConnect</p>
+    </div>
+  </section>
+
+  <!-- Screen 2: Connect wallet (WalletConnect flow mock) -->
+  <section id="screen-connect" class="screen">
+    <div class="pt-8">
+      <h2 class="text-lg font-semibold text-white mb-6">Подключение кошелька</h2>
+      <div class="card mb-4">
+        <p class="text-sm text-surface-400 mb-4">Выберите способ подключения:</p>
+        <div class="space-y-2">
+          <button class="wallet-option w-full py-3 px-4 rounded-xl border border-surface-600 hover:bg-surface-700 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center text-lg">🦊</span>
+            MetaMask
+          </button>
+          <button class="wallet-option w-full py-3 px-4 rounded-xl border border-surface-600 hover:bg-surface-700 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center text-lg">🐰</span>
+            Rabby
+          </button>
+          <button class="wallet-option w-full py-3 px-4 rounded-xl border border-surface-600 hover:bg-surface-700 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-lg bg-indigo-500/20 flex items-center justify-center text-lg">◇</span>
+            WalletConnect
+          </button>
+        </div>
+      </div>
+      <!-- Mock: already connected state (second card) -->
+      <div class="card border-accent-500/30 bg-accent-500/5 shadow-[0_0_24px_rgba(99,102,241,0.08)]">
+        <p class="text-xs text-accent-400 mb-2">Подключено</p>
+        <p class="mono text-sm text-white break-all">0x1bf8...2bec0</p>
+        <button class="btn-ghost mt-3 text-sm">Отключить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3: API key input -->
+  <section id="screen-apikey" class="screen">
+    <div class="pt-8">
+      <h2 class="text-lg font-semibold text-white mb-2">API ключ Hyperliquid</h2>
+      <p class="text-sm text-surface-400 mb-6">Нужен для выставления ордеров от вашего имени. Создайте ключ в настройках app.hyperliquid.xyz</p>
+      <div class="card mb-4">
+        <label class="block text-xs text-surface-400 mb-2">Секретный ключ (хранится зашифрованно)</label>
+        <input type="password" class="input-field" placeholder="Вставьте API secret key..." />
+        <p class="text-xs text-surface-500 mt-2">Никому не передавайте ключ. Мы используем его только для подписи ордеров.</p>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-xl">Сохранить</button>
+    </div>
+  </section>
+
+  <!-- Screen 4: Builder fee sign -->
+  <section id="screen-builder" class="screen">
+    <div class="pt-8">
+      <h2 class="text-lg font-semibold text-white mb-2">Разрешение на builder fee</h2>
+      <p class="text-sm text-surface-400 mb-6">Один раз подпишите в кошельке — чтобы бот мог выставлять ордера с комиссией для платформы (0.01%).</p>
+      <div class="card mb-4 border-warning/30 bg-warning/5">
+        <p class="text-sm text-surface-300 mb-2">Подписать в кошельке (EIP-712)</p>
+        <p class="mono text-xs text-surface-500">Builder: 0x5385...2699 · Max fee: 0.01%</p>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-xl">Подписать в MetaMask / Rabby</button>
+      <p class="text-xs text-surface-500 mt-4 text-center">После подписи можно запускать стратегии</p>
+    </div>
+  </section>
+
+  <!-- Screen 5: Dashboard -->
+  <section id="screen-dashboard" class="screen">
+    <div class="pt-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-lg font-semibold text-white">Дашборд</h2>
+        <span class="mono text-xs text-surface-500">0x1bf8...2bec0</span>
+      </div>
+      <div class="card mb-4">
+        <p class="text-xs text-surface-400 mb-1">Баланс</p>
+        <p class="text-2xl font-bold balance-value">$ 94.41</p>
+        <p class="text-xs text-success mt-1">Свободно для торговли</p>
+      </div>
+      <div class="card mb-4">
+        <p class="text-xs text-surface-400 mb-2">Позиции</p>
+        <div class="space-y-2">
+          <div class="flex justify-between items-center py-2 border-b border-surface-600">
+            <span class="font-medium">HYPE SHORT</span>
+            <span class="text-sm text-surface-400">1.75 · 5x</span>
+          </div>
+          <div class="flex justify-between items-center py-2">
+            <span class="font-medium text-surface-400">—</span>
+            <span class="text-sm text-surface-500">Нет других позиций</span>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <a href="#" class="card text-center hover:bg-surface-700 transition block" data-screen="optimize">
+          <p class="text-2xl mb-1">📊</p>
+          <p class="text-sm font-medium">Optimize</p>
+          <p class="text-xs text-surface-500">Подбор стратегии</p>
+        </a>
+        <a href="#" class="card text-center hover:bg-surface-700 transition block" data-screen="strategies">
+          <p class="text-2xl mb-1">📋</p>
+          <p class="text-sm font-medium">Стратегии</p>
+          <p class="text-xs text-surface-500">Мои алгоритмы</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 6: Optimize -->
+  <section id="screen-optimize" class="screen">
+    <div class="pt-8">
+      <h2 class="text-lg font-semibold text-white mb-2">Подбор стратегии</h2>
+      <p class="text-sm text-surface-400 mb-6">Выберите актив и таймфрейм — получите топ стратегий по бэктесту.</p>
+      <div class="card mb-5 p-0 overflow-hidden">
+        <div class="px-4 py-3 border-b border-surface-600">
+          <p class="text-xs font-medium text-surface-400 uppercase tracking-wider">Параметры</p>
+        </div>
+        <div class="p-4 space-y-4">
+          <div>
+            <label class="block text-sm text-surface-400 mb-1.5">Актив</label>
+            <select class="select-field">
+              <option>BTC</option>
+              <option>ETH</option>
+              <option selected>HYPE</option>
+              <option>SOL</option>
+              <option>TON</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-surface-400 mb-1.5">Таймфрейм</label>
+            <select class="select-field">
+              <option>15m</option>
+              <option>30m</option>
+              <option selected>1h</option>
+              <option>4h</option>
+              <option>1d</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-surface-400 mb-1.5">Период бэктеста</label>
+            <select class="select-field">
+              <option>30 дней</option>
+              <option selected>90 дней</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary w-full py-3 rounded-xl mb-4">Запустить оптимизацию</button>
+      <!-- Mock result -->
+      <div class="card opacity-90">
+        <p class="text-xs text-surface-400 mb-2">Топ по APR (пример)</p>
+        <ul class="space-y-2 text-sm">
+          <li class="flex justify-between"><span>ATR Volatility Breakout</span><span class="text-success">+4398% 30d</span></li>
+          <li class="flex justify-between"><span>Momentum (trend-following)</span><span class="text-success">+1372% 30d</span></li>
+          <li class="flex justify-between"><span>TP/SL + SMA + RSI</span><span class="text-success">+49% 30d</span></li>
+        </ul>
+        <button class="btn-ghost w-full mt-3 text-sm">Добавить и запустить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 7: Strategies list -->
+  <section id="screen-strategies" class="screen">
+    <div class="pt-8">
+      <h2 class="text-lg font-semibold text-white mb-6">Мои стратегии</h2>
+      <div class="space-y-3">
+        <div class="card flex justify-between items-center cursor-default">
+          <div>
+            <p class="font-medium text-white">TP/SL + SMA + RSI</p>
+            <p class="text-xs text-surface-500">HYPE · 1h · 5x</p>
+          </div>
+          <span class="badge-active px-2 py-1 rounded-lg text-xs font-medium">Активна</span>
+        </div>
+        <div class="card flex justify-between items-center opacity-80 cursor-default">
+          <div>
+            <p class="font-medium text-white">ATR Volatility Breakout</p>
+            <p class="text-xs text-surface-500">ETH · 30m · 5x</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-surface-600 text-surface-400 text-xs">Пауза</span>
+        </div>
+        <div class="card border-surface-600 border-dashed flex justify-center py-6">
+          <p class="text-surface-500 text-sm">+ Добавить стратегию</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 8: Strategy detail -->
+  <section id="screen-strategy-detail" class="screen">
+    <div class="pt-8">
+      <div class="flex items-center gap-2 mb-6">
+        <a href="#" class="text-surface-400 hover:text-white" data-screen="strategies">←</a>
+        <h2 class="text-lg font-semibold text-white">TP/SL + SMA + RSI</h2>
+      </div>
+      <div class="card mb-4">
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-surface-400">Актив</span>
+          <span class="text-white">HYPE</span>
+        </div>
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-surface-400">Таймфрейм</span>
+          <span class="text-white">1h</span>
+        </div>
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-surface-400">Плечо</span>
+          <span class="text-white">5x</span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-surface-400">Размер позиции</span>
+          <span class="text-white">10%</span>
+        </div>
+      </div>
+      <div class="card mb-4">
+        <p class="text-xs text-surface-400 mb-2">Статус</p>
+        <p class="text-success font-medium">Активна · Следующая проверка по свече 1h</p>
+      </div>
+      <div class="flex gap-3">
+        <button class="btn-ghost flex-1">⏸ Пауза</button>
+        <button class="flex-1 py-3 rounded-xl border border-danger/50 text-danger hover:bg-danger/10">Остановить</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    document.querySelectorAll('[data-screen]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = el.getAttribute('data-screen');
+        if (!id) return;
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById('screen-' + id);
+        if (target) target.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     # App
     APP_ENV: str = Field(default="development")
     APP_SECRET_KEY: str = Field(default="")  # Fernet key
+    APP_PUBLIC_URL: str = Field(default="", description="Public base URL for links from bot (e.g. https://app.example.com) for builder fee page")
 
     # Database
     DATABASE_URL: str = Field(
@@ -99,7 +100,8 @@ class Settings(BaseSettings):
     # Hyperliquid (production = mainnet; for tests set USE_TESTNET=true)
     HL_API_URL: str = Field(default=MAINNET_API_URL)
     USE_TESTNET: bool = Field(default=False, description="If True, use testnet API and show testnet UI (faucet, etc.)")
-    HL_BUILDER_ADDRESS: str = Field(default="")
+    HL_BUILDER_ADDRESS: str = Field(default="", description="Builder address for fee; builder account must have >= 100 USDC in perps (HL requirement)")
+    WALLETCONNECT_PROJECT_ID: str = Field(default="", description="For builder fee sign via WC (cloud.walletconnect.com)")
 
     # Arbitrum RPC
     ARBITRUM_RPC_URL: str = Field(default="")

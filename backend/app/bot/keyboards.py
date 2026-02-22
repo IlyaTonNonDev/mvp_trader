@@ -24,6 +24,7 @@ def start_keyboard(wallet_address: str) -> InlineKeyboardMarkup:
 def wallet_keyboard(
     show_claim_testnet: bool = True,
     show_change_main_address: bool = False,
+    show_sign_builder_wc: bool = False,
 ) -> InlineKeyboardMarkup:
     """Wallet management keyboard."""
     rows = [
@@ -41,6 +42,11 @@ def wallet_keyboard(
             InlineKeyboardButton(text="⚙️ Настройки", callback_data="settings"),
         ],
     ]
+
+    if show_sign_builder_wc:
+        rows.insert(-1, [
+            InlineKeyboardButton(text="🦊 Выдать разрешение (MetaMask / Rabby)", callback_data="sign_builder_wc"),
+        ])
 
     if show_change_main_address:
         rows.insert(-1, [

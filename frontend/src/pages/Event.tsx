@@ -112,7 +112,8 @@ function QuestList({ quests }: { quests: QuestItem[] }) {
 
 function QuestCard({ quest }: { quest: QuestItem }) {
   const { t } = useI18n()
-  const questText = t.event.questsMap?.[quest.slug]
+  const questsMap = t.event.questsMap as Record<string, { title: string; description: string }> | undefined
+  const questText = questsMap?.[quest.slug]
   const title = questText?.title ?? quest.title
   const description = questText?.description ?? quest.description
   const progress = quest.target_value > 0

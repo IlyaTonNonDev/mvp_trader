@@ -74,7 +74,7 @@ class BacktestResult:
 def _timeframe_to_hours(tf: str) -> int:
     """Convert timeframe string to hours."""
     mapping = {
-        "5m": 1, "15m": 1,
+        "5m": 1, "15m": 1, "30m": 1,
         "1h": 1, "4h": 4, "1d": 24,
     }
     return mapping.get(tf, 1)

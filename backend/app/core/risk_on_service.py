@@ -128,10 +128,9 @@ async def run_risk_on_for_user(
         out["error"] = "low_balance"
         return out
 
-    size_usd = free_balance * (position_pct / 100)
-    if size_usd < 10:
-        out["error"] = "size_too_small"
-        return out
+    # min $10 or position_pct% of balance (whichever is larger)
+    pct_size = free_balance * (position_pct / 100)
+    size_usd = min(free_balance, max(10.0, pct_size))
 
     price = hl.get_price(coin)
     if not price or price <= 0:

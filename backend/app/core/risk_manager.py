@@ -53,10 +53,10 @@ def check_before_open(
     balance_info = hl.get_balance(address)
     free_balance = balance_info.get("free_balance", 0.0)
 
-    if free_balance < 1.0:
+    if free_balance < 10.0:
         return RiskCheckResult(
             allowed=False,
-            reason=f"Недостаточный баланс: ${free_balance:.2f}",
+            reason=f"Недостаточный баланс: ${free_balance:.2f} (мин. $10)",
         )
 
     # 2. Check existing positions
@@ -79,15 +79,9 @@ def check_before_open(
             reason=f"Лимит позиций ({max_positions}) исчерпан",
         )
 
-    # 3. Calculate position size
-    size_usd = free_balance * (position_size_pct / 100)
-
-    # Minimum order size check
-    if size_usd < 10:
-        return RiskCheckResult(
-            allowed=False,
-            reason=f"Размер позиции слишком мал: ${size_usd:.2f} (мин. $10)",
-        )
+    # 3. Calculate position size: min $10 or position_size_pct% of balance (whichever is larger)
+    pct_size = free_balance * (position_size_pct / 100)
+    size_usd = min(free_balance, max(10.0, pct_size))
 
     # 4. Get current price to convert to asset units
     price = hl.get_price(coin)

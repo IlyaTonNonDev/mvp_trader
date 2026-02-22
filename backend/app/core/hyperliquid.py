@@ -89,7 +89,7 @@ def get_price(coin: str) -> float | None:
 
 _INTERVAL_MINUTES = {
     "1m": 1,  # kept for API compatibility but not user-facing
-    "5m": 5, "15m": 15,
+    "5m": 5, "15m": 15, "30m": 30,
     "1h": 60, "4h": 240, "1d": 1440,
 }
 
@@ -110,7 +110,7 @@ def get_candles(
 
     Args:
         coin: Asset symbol.
-        interval: Candle interval ("1m", "5m", "15m", "1h", "4h", "1d").
+        interval: Candle interval ("1m", "5m", "15m", "30m", "1h", "4h", "1d").
         lookback_hours: How many hours back to fetch.
 
     Returns:
@@ -207,10 +207,29 @@ def get_user_state(address: str) -> dict[str, Any] | None:
     """
     try:
         info = _get_info()
-        return info.user_state(address)
+        return info.user_state(address.lower() if address else "")
     except Exception as e:
         logger.error("Failed to get user state", address=address[:10], error=str(e))
         return None
+
+
+def _get_spot_usdc_balance(address: str) -> tuple[float, float]:
+    """
+    Get USDC balance from spot (for Unified Account users).
+    Returns (total, available) where available = total - hold.
+    """
+    try:
+        info = _get_info()
+        spot = info.spot_user_state(address.lower() if address else "")
+        for b in spot.get("balances", []):
+            if (b.get("coin") or "").upper() == "USDC":
+                total = float(b.get("total") or 0)
+                hold = float(b.get("hold") or 0)
+                return (total, max(0.0, total - hold))
+        return (0.0, 0.0)
+    except Exception as e:
+        logger.debug("Failed to get spot balance", address=address[:10] if address else "", error=str(e))
+        return (0.0, 0.0)
 
 
 def get_balance(address: str) -> dict[str, float]:
@@ -232,10 +251,21 @@ def get_balance(address: str) -> dict[str, float]:
         margin = state.get("marginSummary", {})
         account_value = float(margin.get("accountValue", 0))
         total_margin = float(margin.get("totalMarginUsed", 0))
+        free_balance = account_value - total_margin
+
+        # Unified Account: perps may show 0 or low; balance is in spot.
+        if free_balance < 1.0:
+            spot_total, spot_available = _get_spot_usdc_balance(address)
+            if spot_available > free_balance:
+                return {
+                    "account_value": spot_total,
+                    "total_margin_used": total_margin,
+                    "free_balance": spot_available,
+                }
         return {
             "account_value": account_value,
             "total_margin_used": total_margin,
-            "free_balance": account_value - total_margin,
+            "free_balance": free_balance,
         }
     except (ValueError, TypeError) as e:
         logger.error("Failed to parse balance", error=str(e))
@@ -411,18 +441,48 @@ def close_position(
     private_key: SecretStr,
     coin: str,
     account_address: str | None = None,
-    slippage: float = 0.01,
+    slippage: float = 0.05,
 ) -> dict[str, Any]:
-    """Close an entire position for a given coin."""
+    """Close an entire position for a given coin. Slippage 5% (HL allows max 5% from reference)."""
     exchange = _get_exchange_from_key(private_key, account_address)
     builder = _get_builder_params()
 
+    mid_price = get_price(coin)
+    logger.info(
+        "Close position attempt",
+        coin=coin,
+        mid_price=mid_price,
+        slippage_pct=round(slippage * 100, 1),
+        expected_limit_buy=round(mid_price * (1 + slippage), 6) if mid_price else None,
+        expected_limit_sell=round(mid_price * (1 - slippage), 6) if mid_price else None,
+    )
     try:
         result = exchange.market_close(coin.upper(), None, slippage, builder=builder)
+        if result is None:
+            logger.warning("Close position: no position found", coin=coin)
+            return {"status": "error", "response": {"error": "Позиция не найдена (уже закрыта?)"}}
+        if result.get("status") != "ok":
+            err = (result.get("response") or {})
+            if isinstance(err, dict):
+                err = err.get("error", err)
+            logger.warning(
+                "Close position rejected by HL",
+                coin=coin,
+                mid_price=mid_price,
+                slippage_pct=round(slippage * 100, 1),
+                hl_error=str(err)[:300],
+            )
+            return result
         logger.info("Position closed", coin=coin)
         return result
     except Exception as e:
-        logger.error("Failed to close position", coin=coin, error=str(e))
+        logger.error(
+            "Failed to close position",
+            coin=coin,
+            mid_price=mid_price,
+            slippage_pct=round(slippage * 100, 1),
+            error=str(e),
+        )
         raise
 
 
@@ -484,6 +544,40 @@ def withdraw_to_arbitrum(
 # ── Builder Code ─────────────────────────────────────────────────
 
 
+def get_max_builder_fee(user_address: str, builder_address: str) -> float | None:
+    """
+    Query approved max builder fee for user + builder (info API).
+    Returns the fee value if approved, None otherwise.
+    The approval must be signed by the user's main wallet (not API wallet).
+    """
+    if not builder_address or not user_address:
+        return None
+    try:
+        import httpx
+        info_url = settings.HL_API_URL.rstrip("/") + "/info"
+        resp = httpx.post(
+            info_url,
+            json={
+            "type": "maxBuilderFee",
+            "user": user_address.strip().lower() if user_address else "",
+            "builder": builder_address.strip().lower() if builder_address else "",
+        },
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        if data is None or data == "":
+            return None
+        try:
+            return float(data)
+        except (TypeError, ValueError):
+            return None
+    except Exception as e:
+        logger.warning("get_max_builder_fee failed", user=user_address[:10], error=str(e))
+        return None
+
+
 def _get_builder_params() -> dict | None:
     """
     Get builder fee params for orders.
@@ -498,6 +592,58 @@ def _get_builder_params() -> dict | None:
     }
 
 
+def submit_builder_fee_signature(
+    signature: dict[str, Any],
+    nonce: int,
+    builder_address: str,
+    hyperliquid_chain: str = "Mainnet",
+) -> dict[str, Any] | None:
+    """
+    Submit a user-signed approveBuilderFee payload to HL /exchange.
+    Called after user signs EIP-712 in MetaMask (e.g. via WalletConnect).
+    signature: { r, s, v }; hyperliquid_chain: "Mainnet" or "Testnet".
+    """
+    if not builder_address or not signature:
+        logger.warning("submit_builder_fee_signature skipped", builder_set=bool(builder_address), has_sig=bool(signature))
+        return None
+    try:
+        import httpx
+        payload = {
+            "action": {
+                "type": "approveBuilderFee",
+                "signatureChainId": "0x66eee",
+                "hyperliquidChain": hyperliquid_chain,
+                "maxFeeRate": "0.01%",
+                "builder": builder_address.lower(),
+                "nonce": nonce,
+            },
+            "nonce": nonce,
+            "signature": {
+                "r": signature.get("r"),
+                "s": signature.get("s"),
+                "v": signature.get("v"),
+            },
+        }
+        resp = httpx.post(
+            settings.HL_API_URL + "/exchange",
+            json=payload,
+            timeout=15.0,
+        )
+        if resp.status_code != 200:
+            logger.warning("submit_builder_fee_signature bad status", status=resp.status_code, body=resp.text[:500])
+            return {"_error": resp.text[:500], "status": "error"}
+        data = resp.json()
+        if data.get("status") == "ok":
+            logger.info("Builder fee submitted", builder=builder_address[:10])
+            return data
+        msg = data.get("response", data.get("message", resp.text)) if isinstance(data, dict) else resp.text
+        logger.warning("submit_builder_fee_signature HL response not ok", response=str(msg)[:500])
+        return {"_error": str(msg)[:500], "status": "error"}
+    except Exception as e:
+        logger.error("submit_builder_fee_signature failed", error=str(e))
+        return {"_error": str(e), "status": "error"}
+
+
 def approve_builder_fee(
     private_key: SecretStr,
     max_fee_rate: str = "0.01%",
@@ -506,8 +652,13 @@ def approve_builder_fee(
     """
     One-time approval for builder fee.
 
-    For API-key wallets pass account_address (main HL account) so approval
-    is done for the trading account. For generated wallets pass None.
+    Important: Hyperliquid requires this action to be signed by the user's
+    MAIN wallet (the one that holds funds), not the API/agent wallet. So for
+    API-key users the bot cannot sign this — the user must sign in the
+    Hyperliquid app (app.hyperliquid.xyz) with their main wallet.
+
+    This function is only valid when private_key is the MAIN account key
+    (e.g. generated wallet). For API-key wallets use the app to approve.
     """
     if not settings.HL_BUILDER_ADDRESS:
         return None

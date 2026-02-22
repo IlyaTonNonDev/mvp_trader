@@ -25,6 +25,7 @@ BOT_COMMANDS = [
     BotCommand(command="wallet", description="Кошелёк"),
     BotCommand(command="mystrategy", description="Стратегии"),
     BotCommand(command="profile", description="Профиль"),
+    BotCommand(command="volatility", description="Волатильные активы по ТФ"),
 ]
 
 
@@ -48,13 +49,13 @@ def create_dispatcher() -> Dispatcher:
     dp.message.middleware(DbSessionMiddleware())
     dp.callback_query.middleware(DbSessionMiddleware())
 
-    # Register routers
+    # Register routers (settings first so FSM state handlers get priority)
+    dp.include_router(settings_handlers.router)
     dp.include_router(start.router)
     dp.include_router(portfolio.router)
     dp.include_router(profile.router)
     dp.include_router(strategy.router)
     dp.include_router(payments.router)
-    dp.include_router(settings_handlers.router)
 
     return dp
 

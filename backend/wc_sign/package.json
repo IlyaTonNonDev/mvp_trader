@@ -1,0 +1,10 @@
+{
+  "name": "wc-sign-builder-fee",
+  "version": "1.0.0",
+  "description": "WalletConnect: request EIP-712 signature for Hyperliquid approveBuilderFee",
+  "type": "module",
+  "main": "sign.js",
+  "dependencies": {
+    "@walletconnect/sign-client": "^2.14.0"
+  }
+}

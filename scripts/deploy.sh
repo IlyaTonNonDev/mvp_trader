@@ -73,20 +73,22 @@ case "${1:-deploy}" in
         log "Starting services..."
         $COMPOSE up -d
 
-        # Wait for backend health
+        # Wait for backend health (via nginx; backend has no exposed port in prod)
         log "Waiting for backend to start..."
-        sleep 10
+        sleep 15
 
-        if curl -sf http://localhost:8000/health > /dev/null 2>&1; then
+        if curl -sf "https://${DOMAIN}/health" > /dev/null 2>&1; then
             log "Backend is healthy!"
         else
-            warn "Backend may still be starting... check logs: ./scripts/deploy.sh logs"
+            warn "Backend may still be starting or DOMAIN not reachable. Check: ./scripts/deploy.sh logs"
         fi
 
         log "Deployment complete!"
         log ""
-        log "  TMA:  https://${DOMAIN}"
-        log "  API:  https://${DOMAIN}/api/"
+        _domain="${DOMAIN#https://}"
+        _domain="${_domain#http://}"
+        log "  TMA:  https://${_domain}"
+        log "  API:  https://${_domain}/api/"
         log ""
         log "  Logs: ./scripts/deploy.sh logs"
         ;;

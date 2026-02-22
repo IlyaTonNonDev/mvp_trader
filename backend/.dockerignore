@@ -10,3 +10,9 @@ tests/
 .gitignore
 venv/
 .venv/
+
+# Unused in current build (bot + hl_approve only; no REST API)
+app/api/
+app/core/marketplace_service.py
+app/core/feed_service.py
+app/models/social.py

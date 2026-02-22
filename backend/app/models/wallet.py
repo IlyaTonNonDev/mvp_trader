@@ -1,6 +1,9 @@
 """Wallet model — stores encrypted private keys / API secrets."""
 
+from __future__ import annotations
+
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import String, Boolean, Float, ForeignKey, DateTime, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -40,13 +43,17 @@ class Wallet(Base):
     )
     builder_approved: Mapped[bool] = mapped_column(
         Boolean, default=False,
-        comment="Whether builder fee was approved for this wallet",
+        comment="Whether builder fee was approved (set after WC sign)",
     )
-    last_balance_usd: Mapped[float | None] = mapped_column(
+    builder_signer_address: Mapped[Optional[str]] = mapped_column(
+        String(42), nullable=True,
+        comment="Address that signed builder fee (wallet user connects to HL); we only learn it after WC sign",
+    )
+    last_balance_usd: Mapped[Optional[float]] = mapped_column(
         Float, nullable=True,
         comment="Last known HL account value (for deposit notification)",
     )
-    last_balance_checked_at: Mapped[datetime | None] = mapped_column(
+    last_balance_checked_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True,
         comment="When last_balance_usd was updated",
     )

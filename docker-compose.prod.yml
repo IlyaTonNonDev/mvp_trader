@@ -70,8 +70,8 @@ services:
       DOMAIN: ${DOMAIN}
     volumes:
       - frontend_dist:/usr/share/nginx/html:ro
-      - certbot_conf:/etc/letsencrypt:ro
-      - certbot_www:/var/www/certbot:ro
+      - ./certbot_conf:/etc/letsencrypt:ro
+      - ./certbot_www:/var/www/certbot:ro
     depends_on:
       - backend
       - frontend-build
@@ -80,8 +80,8 @@ services:
   certbot:
     image: certbot/certbot
     volumes:
-      - certbot_conf:/etc/letsencrypt
-      - certbot_www:/var/www/certbot
+      - ./certbot_conf:/etc/letsencrypt
+      - ./certbot_www:/var/www/certbot
     # Auto-renew every 12 hours
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h; done'"
     restart: always
@@ -90,5 +90,3 @@ volumes:
   pgdata:
   redisdata:
   frontend_dist:
-  certbot_conf:
-  certbot_www:

@@ -23,6 +23,9 @@ backend/venv/
 pgdata/
 redisdata/
 
+# Local SQLite (dev)
+backend/trading.db
+
 # SSL / Certbot
 certbot_conf/
 certbot_www/
